@@ -1,0 +1,59 @@
+# ═══════════════════════════════════════════════════
+#  LLM Honeypot — .gitignore
+# ═══════════════════════════════════════════════════
+
+# ── Python ──────────────────────────────────────────
+venv/
+env/
+.venv/
+*.py[cod]
+__pycache__/
+*.egg-info/
+dist/
+build/
+.eggs/
+*.so
+
+# ── Secrets y configuración local ───────────────────
+# .env contiene API keys — NUNCA subir al repo
+.env
+# .env.example sí se sube (sin valores reales)
+!.env.example
+
+# ── Datos generados en runtime ──────────────────────
+# Logs con IPs, usuarios y contraseñas reales de atacantes
+logs/
+*.jsonl
+
+# Claves SSH del servidor honeypot (generadas al inicio)
+ssh_keys/
+
+# Base de datos vectorial local de ChromaDB
+chroma_data/
+
+# ── IDE ─────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── Sistema Operativo ───────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ── Modelos LLM ─────────────────────────────────────
+# Archivos de modelos grandes (se descargan vía Ollama)
+*.gguf
+*.bin
+*.safetensors
+ollama_data/
+
+# ── Pytest / testing ────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/

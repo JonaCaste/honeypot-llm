@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  # ─────────────────────────────────────────────────
+  # HONEYPOT SSH SERVICE
+  # ─────────────────────────────────────────────────
+  honeypot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: honeypot
+    ports:
+      - "${SSH_PORT:-2222}:2222"
+    environment:
+      # LLM Configuration
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_MODEL=${LLM_MODEL:-llama3.2}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.15}
+      - LLM_TOP_P=${LLM_TOP_P:-0.90}
+      - LLM_NUM_CTX=${LLM_NUM_CTX:-4096}
+      # Embedding
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-nomic-embed-text}
+      # Ollama
+      - OLLAMA_BASE_URL=http://ollama:11434
+      # ChromaDB
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - CHROMA_COLLECTION=${CHROMA_COLLECTION:-honeypot_context}
+      # SSH Server
+      - SSH_HOST=0.0.0.0
+      - SSH_PORT=2222
+      # Cloud LLM (optional)
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # Honeypot Identity
+      - HONEYPOT_HOSTNAME=${HONEYPOT_HOSTNAME:-finance-api-01}
+      - HONEYPOT_IP=${HONEYPOT_IP:-10.0.1.15}
+      - HONEYPOT_DOMAIN=${HONEYPOT_DOMAIN:-internal.fintech-corp.com}
+      # Operational
+      - MAX_HISTORY_COMMANDS=${MAX_HISTORY_COMMANDS:-15}
+      - RAG_RETRIEVAL_K=${RAG_RETRIEVAL_K:-6}
+      - CONTEXT_DOCS_PATH=/app/context_docs
+      - LOGS_PATH=/app/logs
+      - SSH_KEYS_PATH=/app/ssh_keys
+    volumes:
+      - ./logs:/app/logs
+      - ./context_docs:/app/context_docs
+      - ./ssh_keys:/app/ssh_keys
+    depends_on:
+      ollama:
+        condition: service_healthy
+      chromadb:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - honeypot_net
+
+  # ─────────────────────────────────────────────────
+  # OLLAMA - LOCAL LLM SERVER
+  # ─────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - honeypot_net
+    # GPU support (uncomment if NVIDIA GPU available):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # ─────────────────────────────────────────────────
+  # CHROMADB - PERSISTENT VECTOR STORE
+  # ─────────────────────────────────────────────────
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: chromadb
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - honeypot_net
+
+volumes:
+  ollama_data:
+    driver: local
+  chroma_data:
+    driver: local
+
+networks:
+  honeypot_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
